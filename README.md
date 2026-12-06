@@ -9,7 +9,8 @@ a collection of simple single file game loaders for different sites designed not
 ## todo list
 1. add UGS file
 2. add PGIS 3 file
-3. better scripts
+3. add search 
+4. better scripts
 
 ## data urls
 
