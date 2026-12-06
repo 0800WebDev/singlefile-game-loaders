@@ -1,0 +1,129 @@
+
+<!DOCTYPE html>
+< lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>educational stuff</title>
+</head>
+<body>
+
+<div id="stuff">Loading games...</div>
+
+<script>
+const ZONES_URL = "https://raw.githubusercontent.com/gn-math/assets/main/zones.json";
+const HTML_URL = "https://raw.githubusercontent.com/gn-math/html/main";
+const COVER_URL = "https://raw.githubusercontent.com/gn-math/covers/main";
+
+const container = document.getElementById("stuff");
+
+function resolveURL(url) {
+    return url
+        .replaceAll("{HTML_URL}", HTML_URL)
+        .replaceAll("{COVER_URL}", COVER_URL);
+}
+
+async function openGame(game) {
+    if (/^https?:\/\//i.test(game.url)) {
+        window.open(game.url, "_blank");
+        return;
+    }
+
+    const gameURL = resolveURL(game.url);
+    const tab = window.open("about:blank", "_blank");
+
+    if (!tab) {
+        alert("Popup blocked");
+        return;
+    }
+
+    tab.document.open();
+    tab.document.write("<title>Loading " + game.name + "</title><p>Loading game...</p>");
+    tab.document.close();
+
+    try {
+        const response = await fetch(gameURL);
+
+        if (!response.ok) {
+            throw new Error("HTTP " + response.status);
+        }
+
+        let html = await response.text();
+
+        const baseURL = new URL(".", gameURL).href;
+        const baseTag = '<base href="' + baseURL + '">';
+
+        html = html.replace(/<base\b[^>]*>/gi, "");
+
+        if (/<head\b[^>]*>/i.test(html)) {
+            html = html.replace(/<head\b[^>]*>/i, match => match + baseTag);
+        } else {
+            html = "<head>" + baseTag + "</head>" + html;
+        }
+
+        if (tab.closed) return;
+
+        tab.document.open();
+        tab.document.write(html);
+        tab.document.close();
+
+        tab.document.title = game.name;
+
+    } catch (error) {
+        if (!tab.closed) {
+            tab.document.body.textContent =
+                "Failed to load " + game.name + ": " + error.message;
+        }
+
+        console.error("[GN Math] Game loading failed:", error);
+    }
+}
+
+async function loadGames() {
+    try {
+        const response = await fetch(ZONES_URL);
+
+        if (!response.ok) {
+            throw new Error("Failed to fetch game list: " + response.status);
+        }
+
+        const games = await response.json();
+
+        container.innerHTML = "";
+
+        for (const game of games) {
+            if (!game.name || !game.cover || !game.url) continue;
+
+            const image = document.createElement("img");
+            image.src = resolveURL(game.cover);
+            image.alt = game.name;
+            image.height = 100;
+            image.loading = "lazy";
+
+            const link = document.createElement("a");
+            link.href = "#";
+            link.textContent = game.name;
+
+            link.addEventListener("click", event => {
+                event.preventDefault();
+                openGame(game);
+            });
+
+            container.appendChild(image);
+            container.appendChild(link);
+            container.appendChild(document.createElement("br"));
+        }
+
+        console.log("[GN Math] Loaded", games.length, "games");
+
+    } catch (error) {
+        container.textContent = "Failed to load games: " + error.message;
+        console.error("[GN Math]", error);
+    }
+}
+
+loadGames();
+</script>
+
+</body>
+</html>
